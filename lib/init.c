@@ -1,3 +1,9 @@
+/*
+ * Changed for PhotoWoven on 2026-12-21: one lock guards the list of active contexts
+ * (active_contexts). The list was changed without a lock, and contexts made and freed on
+ * several threads at the same time broke it (EXC_BAD_ACCESS in smb2_destroy_context).
+ * See Vendor/AMSMB2/PHOTOWOVEN-CHANGES.md.
+ */
 /* -*-  mode:c; tab-width:8; c-basic-offset:8; indent-tabs-mode:nil;  -*- */
 /*
    Copyright (C) 2016 by Ronnie Sahlberg <ronniesahlberg@gmail.com>
@@ -82,6 +88,16 @@
  * here to tell the server when a context is destroyed, but this works
  */
 static struct smb2_context *active_contexts;
+#if defined(__APPLE__) || defined(__unix__)
+#include <pthread.h>
+/* PhotoWoven: guards every access to active_contexts. */
+static pthread_mutex_t active_contexts_lock = PTHREAD_MUTEX_INITIALIZER;
+#define ACTIVE_CONTEXTS_LOCK() pthread_mutex_lock(&active_contexts_lock)
+#define ACTIVE_CONTEXTS_UNLOCK() pthread_mutex_unlock(&active_contexts_lock)
+#else
+#define ACTIVE_CONTEXTS_LOCK()
+#define ACTIVE_CONTEXTS_UNLOCK()
+#endif
 
 static int
 smb2_parse_args(struct smb2_context *smb2, const char *args)
@@ -302,7 +318,9 @@ struct smb2_context *smb2_init_context(void)
 
         smb2->session_key = NULL;
 
+        ACTIVE_CONTEXTS_LOCK();
         SMB2_LIST_ADD(&active_contexts, smb2);
+        ACTIVE_CONTEXTS_UNLOCK();
 
         return smb2;
 }
@@ -382,26 +400,38 @@ void smb2_destroy_context(struct smb2_context *smb2)
             free_c_data(smb2, smb2->connect_data);  /* sets smb2->connect_data to NULL */
         }
 
+        ACTIVE_CONTEXTS_LOCK();
         SMB2_LIST_REMOVE(&active_contexts, smb2);
+        ACTIVE_CONTEXTS_UNLOCK();
         free(smb2);
 }
 
+/* PhotoWoven: the lock makes the read of the first entry safe. A caller that walks the list after
+ * this call (the server loop in libsmb2.c, which PhotoWoven does not use) is not covered by it. */
 struct smb2_context *smb2_active_contexts(void)
 {
-        return active_contexts;
+        struct smb2_context *first;
+
+        ACTIVE_CONTEXTS_LOCK();
+        first = active_contexts;
+        ACTIVE_CONTEXTS_UNLOCK();
+        return first;
 }
 
 int smb2_context_active(struct smb2_context *smb2)
 {
-        struct smb2_context *context = active_contexts;
+        struct smb2_context *context;
+        int found = 0;
 
-        while (context) {
+        ACTIVE_CONTEXTS_LOCK();
+        for (context = active_contexts; context; context = context->next) {
                 if (smb2 == context) {
-                        return 1;
+                        found = 1;
+                        break;
                 }
-                context = context->next;
         }
-        return 0;
+        ACTIVE_CONTEXTS_UNLOCK();
+        return found;
 }
 
 void smb2_free_iovector(struct smb2_context *smb2, struct smb2_io_vectors *v)
