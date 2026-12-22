@@ -1,12 +1,11 @@
+// Changed for PhotoWoven on 2026-12-22 for libsmb2 7.0.0. See PHOTOWOVEN-CHANGES.md.
 module SMB2 [system] [extern_c] {
     module LibSMB2 {
         header "apple/config.h"
         header "smb2/smb2-errors.h"
         header "smb2/smb2.h"
         header "smb2/libsmb2.h"
-		header "dcerpc/dcerpc.h"
-		header "dcerpc/dcerpc-lsa.h"
-        header "dcerpc/dcerpc-srvsvc.h"
+        header "smb2/libsmb2-share-enum.h"
     }
     
     module Internal {
