@@ -6,7 +6,7 @@ at revision `62a861a043fadb69ee375464efb17e94099f8f76`. Both are under the GNU L
 License 2.1 (`LICENSE`, `Dependencies/libsmb2/COPYING`, `Dependencies/libsmb2/LICENCE-LGPL-2.1.txt`).
 AMSMB2 itself uses an older revision of libsmb2 (`aedafb2`).
 
-PhotoWoven changed the files below on 2026-12-22. Each changed source file has a notice at its top.
+PhotoWoven changed the files below on 2026-12-22 and 2026-12-26. Each changed source file has a notice at its top.
 
 | File | Change | Reason |
 |---|---|---|
@@ -14,6 +14,7 @@ PhotoWoven changed the files below on 2026-12-22. Each changed source file has a
 | `AMSMB2/Parsers.swift` | The list of shares is read from `smb2_share_enum_reply`. | The old structure is not in libsmb2 7.0.0. |
 | `AMSMB2/Context.swift` | New names of the constants for shares. `isActive` looks at the context and its socket, not at `smb2_context_active`. | In libsmb2 7.0.0 only the contexts of a server are on the list of active contexts. For a client the old question always has the answer "no", so each connection looked closed. |
 | `AMSMB2/FileHandle.swift` | The four new `*_raw` fields of `smb2_file_basic_info` get 0. | libsmb2 fills them when it reads. It does not send them. |
+| `AMSMB2/FileHandle.swift` | The seconds of a file date are read as a signed number. The time 0 (the year 1601) is no date. Changed on 2026-12-26. | libsmb2 7.0.0 gives a negative number for a date before 1970, in an unsigned field. The old conversion stopped the app when it listed a folder with such a file. |
 | `Package.swift` | The test target `AMSMB2Tests` and the package `swift-atomics` are removed. | PhotoWoven does not ship the tests of this package. |
 
 The lock that PhotoWoven had in `lib/init.c` is gone: libsmb2 7.0.0 has its own correction (commit `565460d`,
