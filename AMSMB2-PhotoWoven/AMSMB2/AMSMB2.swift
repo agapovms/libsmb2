@@ -1,3 +1,4 @@
+// Changed for PhotoWoven on 2026-12-26 for libsmb2 7.0.0. See PHOTOWOVEN-CHANGES.md.
 //
 //  AMSMB2.swift
 //  AMSMB2
@@ -1429,7 +1430,9 @@ extension SMB2Manager {
     private func initClient(_ client: SMB2Client, encrypted: Bool) {
         client.securityMode = [.enabled]
         client.authentication = .ntlmSsp
-        client.seal = encrypted
+        // PhotoWoven: `seal = false` forbids encryption, and a server that requires it then refuses the connection.
+        // Without this value libsmb2 encrypts only when the server or the share requires it.
+        if encrypted { client.seal = true }
 
         client.domain = _domain
         client.workstation = _workstation
