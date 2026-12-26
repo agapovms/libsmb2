@@ -1,4 +1,4 @@
-// Changed for PhotoWoven on 2026-12-22 for libsmb2 7.0.0. See PHOTOWOVEN-CHANGES.md.
+// Changed for PhotoWoven on 2026-12-22 and 2026-12-26 for libsmb2 7.0.0. See PHOTOWOVEN-CHANGES.md.
 //
 //  FileHandle.swift
 //  AMSMB2
@@ -805,6 +805,17 @@ extension RawRepresentable where RawValue: BinaryInteger {
     }
 }
 
+extension Date {
+    /// libsmb2 7.0.0 gives a date before 1970 as a negative number of seconds in an unsigned field.
+    /// `Int(_:)` stops the app for such a number, so the bits are read as a signed number.
+    /// A server that has no date for a file sends the time 0, which is the year 1601. That is no date.
+    init?(smbSeconds: UInt64, nanoseconds: UInt64) {
+        let seconds = Int64(bitPattern: smbSeconds)
+        guard seconds != -11_644_473_600 else { return nil }
+        self.init(timespec(tv_sec: Int(seconds), tv_nsec: Int(truncatingIfNeeded: nanoseconds)))
+    }
+}
+
 extension smb2_stat_64 {
     struct ResourceType: RawRepresentable, Hashable, Sendable {
         var rawValue: UInt32
@@ -845,18 +856,10 @@ extension smb2_stat_64 {
         dic[.isRegularFileKey] = NSNumber(value: resourceType == .file)
         dic[.isSymbolicLinkKey] = NSNumber(value: resourceType == .link)
 
-        dic[.contentModificationDateKey] = Date(
-            timespec(tv_sec: Int(smb2_mtime), tv_nsec: Int(smb2_mtime_nsec))
-        )
-        dic[.attributeModificationDateKey] = Date(
-            timespec(tv_sec: Int(smb2_ctime), tv_nsec: Int(smb2_ctime_nsec))
-        )
-        dic[.contentAccessDateKey] = Date(
-            timespec(tv_sec: Int(smb2_atime), tv_nsec: Int(smb2_atime_nsec))
-        )
-        dic[.creationDateKey] = Date(
-            timespec(tv_sec: Int(smb2_btime), tv_nsec: Int(smb2_btime_nsec))
-        )
+        dic[.contentModificationDateKey] = Date(smbSeconds: smb2_mtime, nanoseconds: smb2_mtime_nsec)
+        dic[.attributeModificationDateKey] = Date(smbSeconds: smb2_ctime, nanoseconds: smb2_ctime_nsec)
+        dic[.contentAccessDateKey] = Date(smbSeconds: smb2_atime, nanoseconds: smb2_atime_nsec)
+        dic[.creationDateKey] = Date(smbSeconds: smb2_btime, nanoseconds: smb2_btime_nsec)
     }
 }
 
