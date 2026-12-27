@@ -437,6 +437,42 @@ public class SMB2Manager: NSObject, NSSecureCoding, Codable, NSCopying, CustomRe
     }
 
     /**
+     Enumerates directory contents in blocks. PhotoWoven added this function: the attributes of a long directory need much memory.
+
+     - Parameters:
+       - atPath: path of directory to be enumerated.
+       - block: the largest number of items in one call of `deliver`.
+       - deliver: gets the items in the form of `contentsOfDirectory(atPath:)`. An error stops the enumeration.
+     */
+    open func readDirectory(
+        atPath path: String, block: Int, _ deliver: @Sendable @escaping ([[URLResourceKey: Any]]) throws -> Void
+    ) async throws {
+        let _: Int = try await withCheckedThrowingContinuation { continuation in
+            with(completionHandler: asyncHandler(continuation)) { client in
+                var iterator = try SMB2Directory(path.trimmedPath, on: client).makeIterator()
+                var count = 0, ended = false
+                while !ended {
+                    try autoreleasepool {
+                        var rows = [[URLResourceKey: any Sendable]]()
+                        while rows.count < block {
+                            guard let ent = iterator.next() else { ended = true; break }
+                            let name = String(cString: ent.name)
+                            if [".", ".."].contains(name) { continue }
+                            var result = [URLResourceKey: any Sendable]()
+                            result[.nameKey] = name
+                            ent.st.populateResourceValue(&result)
+                            rows.append(result)
+                        }
+                        count += rows.count
+                        if !rows.isEmpty { try deliver(rows) }
+                    }
+                }
+                return count
+            }
+        }
+    }
+
+    /**
      Returns a dictionary that describes the attributes of the mounted file system on which a given path resides.
 
      - Parameters:
