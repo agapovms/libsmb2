@@ -6,7 +6,7 @@ at revision `62a861a043fadb69ee375464efb17e94099f8f76`. Both are under the GNU L
 License 2.1 (`LICENSE`, `Dependencies/libsmb2/COPYING`, `Dependencies/libsmb2/LICENCE-LGPL-2.1.txt`).
 AMSMB2 itself uses an older revision of libsmb2 (`aedafb2`).
 
-PhotoWoven changed the files below on 2026-12-22, 2026-12-26 and 2026-12-27. Each changed source file has a notice at its top.
+PhotoWoven changed the files below on 2026-12-22, 2026-12-26, 2026-12-27 and 2027-01-01. Each changed source file has a notice at its top.
 
 | File | Change | Reason |
 |---|---|---|
@@ -17,8 +17,9 @@ PhotoWoven changed the files below on 2026-12-22, 2026-12-26 and 2026-12-27. Eac
 | `AMSMB2/FileHandle.swift` | The seconds of a file date are read as a signed number. The time 0 (the year 1601) is no date. Changed on 2026-12-26. | libsmb2 7.0.0 gives a negative number for a date before 1970, in an unsigned field. The old conversion stopped the app when it listed a folder with such a file. |
 | `AMSMB2/AMSMB2.swift` | `client.seal` is set only when the caller asks for encryption. Changed on 2026-12-26. | In libsmb2 7.0.0 the value `false` means "no encryption at all". A server or a share that requires encryption then refused the connection. Without a value libsmb2 encrypts when the server or the share requires it. |
 | `AMSMB2/AMSMB2.swift` | New function `readDirectory(atPath:block:_:)`. Added on 2026-12-27. | It gives the items of a directory in blocks. The attributes of a directory with tens of thousands of items do not fit into the memory of an app extension. |
-| `Dependencies/libsmb2/lib/aes128ccm.c` | AES-CCM uses the AES instructions of ARMv8 processors. The old code stays for other processors. Changed on 2026-12-27. | The old code made the AES key schedule again for each 16 bytes and worked one byte at a time. This limited encrypted SMB to about 20 to 40 MB/s on a Mac. The results are the same. |
+| `Dependencies/libsmb2/lib/aes128ccm.c` | AES-CCM uses the AES instructions of ARMv8 processors. The old code stays for other processors. Changed on 2026-12-27. | The old code made the AES key schedule again for each 16 bytes and worked one byte at a time. This limited encrypted SMB to about 20 to 40 MB/s on a Mac. The results are the same: run `scripts/check_smb_encryption.sh`. |
 | `Dependencies/libsmb2/lib/aes.c` | One block of AES uses the AES instructions of ARMv8 processors. The old code stays for other processors. Changed on 2026-12-27. | The signature of an SMB3 message uses this function for every 16 bytes. |
+| `Dependencies/libsmb2/lib/libsmb2.c` | An open for reading only also gives the share access "delete". Changed on 2027-01-01. | Without it a server refuses to delete or move a file while the app, or a connection that the app lost, has the file open for reading (`STATUS_SHARING_VIOLATION`). |
 | `Package.swift` | The test target `AMSMB2Tests` and the package `swift-atomics` are removed. | PhotoWoven does not ship the tests of this package. |
 
 The lock that PhotoWoven had in `lib/init.c` is gone: libsmb2 7.0.0 has its own correction (commit `565460d`,
