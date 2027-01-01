@@ -1,4 +1,7 @@
 /* -*-  mode:c; tab-width:8; c-basic-offset:8; indent-tabs-mode:nil;  -*- */
+/* Changed for PhotoWoven on 2027-01-01: a file that is open only for reading
+ * can be deleted or moved by another request.
+ */
 /*
    Copyright (C) 2016 by Ronnie Sahlberg <ronniesahlberg@gmail.com>
 
@@ -1615,6 +1618,12 @@ open_flags_to_create_request(struct smb2_create_request *req,
         req->desired_access = desired_access;
         req->file_attributes = file_attributes;
         req->share_access = SMB2_FILE_SHARE_READ | SMB2_FILE_SHARE_WRITE;
+        /* PhotoWoven: a file that is open only for reading can be deleted or
+         * moved. Without this each read blocked the deletion of its file.
+         */
+        if ((flags & O_ACCMODE) == O_RDONLY) {
+                req->share_access |= SMB2_FILE_SHARE_DELETE;
+        }
         req->create_disposition = create_disposition;
         req->create_options = create_options;
         req->name = path;
